@@ -20,6 +20,7 @@ use Alto\FrontMatter\Exception\UnsupportedSyntaxError;
 use Alto\FrontMatter\FrontMatter;
 use Alto\FrontMatter\Metadata;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 enum FixtureStatus: string
@@ -122,6 +123,50 @@ final class MetadataTest extends TestCase
         self::assertInstanceOf(\DateTimeImmutable::class, $date);
         self::assertSame('2026-07-08', $date->format('Y-m-d'));
         self::assertNull($bag->getDate('missing'));
+    }
+
+    #[TestWith(['2024-02-29', '2024-02-29T00:00:00+05:45'])]
+    #[TestWith(['2026-07-08 14:30', '2026-07-08T14:30:00+05:45'])]
+    #[TestWith(['2026-07-08 14:30:45', '2026-07-08T14:30:45+05:45'])]
+    #[TestWith(['2026-07-08T14:30:45-03:30', '2026-07-08T14:30:45-03:30'])]
+    #[TestWith(['2026-07-08T14:30:45+02:00', '2026-07-08T14:30:45+02:00'])]
+    #[TestWith(['2026-07-08T12:30:45Z', '2026-07-08T12:30:45+00:00'])]
+    public function testAbsoluteDates(string $value, string $expected): void
+    {
+        $zone = date_default_timezone_get();
+        date_default_timezone_set('Asia/Kathmandu');
+        try {
+            $bag = new Metadata(['published' => $value]);
+            $date = $bag->getDate('published');
+            self::assertInstanceOf(\DateTimeImmutable::class, $date);
+            self::assertSame($expected, $date->format(\DateTimeInterface::ATOM));
+            self::assertSame($value, $bag->getString('published'));
+            self::assertSame($date, $bag->getDate('missing', $date));
+        } finally {
+            date_default_timezone_set($zone);
+        }
+    }
+
+    #[TestWith(['tomorrow'])]
+    #[TestWith(['+1 week'])]
+    #[TestWith(['2026-07'])]
+    #[TestWith(['07/08/2026'])]
+    #[TestWith(['2026-7-08'])]
+    #[TestWith(['2025-02-29'])]
+    #[TestWith(['2026-07-08 24:00'])]
+    #[TestWith(['2026-07-08 14:30:60'])]
+    #[TestWith(['2026-07-08T14:30:45'])]
+    #[TestWith(['2026-07-08T14:30:45.123Z'])]
+    #[TestWith(['2026-07-08T14:30:45+24:00'])]
+    #[TestWith(['2026-07-08T14:30:45+02:60'])]
+    #[TestWith(["2026-07-08\n"])]
+    #[TestWith(["2026-07-08\0"])]
+    public function testRejectsInvalidOrRelativeDates(string $value): void
+    {
+        $bag = new Metadata(['published' => $value]);
+        self::assertSame($value, $bag->get('published'));
+        $this->expectException(UnexpectedTypeError::class);
+        $bag->getDate('published');
     }
 
     /**
