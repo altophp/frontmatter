@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Restrict `Metadata::getDate()` to absolute dates and timestamps. Relative expressions and invalid calendar dates now throw `UnexpectedTypeError`.
 - Rework documentation.
 
 ## [0.9.0] - 2026-08-07

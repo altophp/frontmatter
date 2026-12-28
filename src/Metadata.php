@@ -214,7 +214,10 @@ final class Metadata implements \Countable, \IteratorAggregate
     }
 
     /**
-     * A date parsed from a string leaf (ISO 8601), or the default when absent.
+     * An absolute date, or the default when absent.
+     *
+     * Local dates accept Y-m-d with optional H:i or H:i:s. RFC 3339
+     * timestamps require whole seconds and a numeric offset or Z.
      */
     public function getDate(string $key, ?\DateTimeImmutable $default = null): ?\DateTimeImmutable
     {
@@ -226,11 +229,25 @@ final class Metadata implements \Countable, \IteratorAggregate
             $this->mismatch($key, 'a date string', $value);
         }
 
-        try {
-            return new \DateTimeImmutable($value);
-        } catch (\DateMalformedStringException $e) {
-            throw new UnexpectedTypeError(sprintf('Front matter key "%s" is not a parsable date: "%s"', $key, $value), previous: $e);
+        $format = match (true) {
+            1 === preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) => 'Y-m-d',
+            1 === preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/D', $value) => 'Y-m-d H:i',
+            1 === preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $value) => 'Y-m-d H:i:s',
+            1 === preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/D', $value) => \DateTimeInterface::ATOM,
+            default => null,
+        };
+
+        if (null !== $format) {
+            $date = \DateTimeImmutable::createFromFormat('!' . $format, $value);
+
+            // Reject dates and local times that PHP silently rolls forward.
+            $localFormat = \DateTimeInterface::ATOM === $format ? 'Y-m-d\TH:i:s' : $format;
+            if (false !== $date && str_starts_with($value, $date->format($localFormat))) {
+                return $date;
+            }
         }
+
+        throw new UnexpectedTypeError(sprintf('Front matter key "%s" is not a valid absolute date: "%s"', $key, $value));
     }
 
     public function count(): int
