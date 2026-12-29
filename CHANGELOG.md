@@ -1,9 +1,20 @@
 # CHANGELOG
 
-## [Unreleased]
+## [1.0.0] - 2026-12-29
 
-- Restrict `Metadata::getDate()` to absolute dates and timestamps. Relative expressions and invalid calendar dates now throw `UnexpectedTypeError`.
-- Rework documentation.
+### Changed
+
+- `Metadata::getDate()` accepts absolute dates in `Y-m-d` format, optionally
+  followed by a space and `H:i` or `H:i:s`. It also accepts RFC 3339 timestamps
+  with whole seconds and a numeric offset or `Z`.
+- Dates without a time start at midnight in PHP's default time zone.
+  Relative expressions, invalid calendar dates and fractional seconds
+  raise `UnexpectedTypeError`.
+
+### Upgrade
+
+- Replace relative values such as `tomorrow` with an absolute date. To apply
+  your own date parsing rules, read the original string with `getString()`.
 
 ## [0.9.0] - 2026-08-07
 
@@ -26,4 +37,5 @@ before 1.0.
   aliases, merge keys, tags, and directives are rejected rather than resolved.
 - TOML (`+++`) blocks are detected and extracted, but not decoded.
 
+[1.0.0]: https://github.com/altophp/frontmatter/compare/v0.9.0...v1.0.0
 [0.9.0]: https://github.com/altophp/frontmatter/releases/tag/v0.9.0
