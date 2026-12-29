@@ -14,35 +14,18 @@ Fast front matter extraction and strict YAML-subset decoding for PHP.
   <a href="https://github.com/sponsors/smnandre"><img alt="GitHub Sponsors" src="https://img.shields.io/github/sponsors/smnandre?logo=githubsponsors&amp;logoColor=00B7FF&amp;label=%20Sponsor&amp;labelColor=050608&amp;color=00B7FF"></a>
 </p>
 
-ALTO Front Matter reads the fenced metadata block at the top of a document and
-returns a typed, read-only accessor. It has no runtime Composer dependencies,
-does not retain the document body, and rejects unsupported YAML instead of
-silently reinterpreting it.
-
-```php
-use Alto\FrontMatter\FrontMatter;
-
-$metadata = FrontMatter::fromString($document);
-
-$title = $metadata->getString('title');
-$draft = $metadata->getBoolean('draft', false);
-$tags = $metadata->all('tags');
-```
-
-The decoder follows the YAML 1.2 core schema over a deliberately strict subset.
-Its parser is single-pass, reports the first syntax error with a line and
-column, and is covered by a 100% line-coverage quality gate.
+ALTO Front Matter reads the metadata block at the top of a Markdown or text
+document and gives typed access to its values. Its decoder reads a strict
+subset of YAML, with no dependency, and reports the line and column of the
+first construct it rejects. It also writes metadata as YAML, JSON, or TOML.
 
 ## Installation
-
-Install ALTO Front Matter with Composer:
 
 ```bash
 composer require alto/frontmatter
 ```
 
-ALTO Front Matter requires PHP 8.4 or later and has no runtime PHP extension or
-Composer package requirements.
+ALTO Front Matter requires PHP 8.4 or later and has no runtime dependencies.
 
 ## Quick Start
 
@@ -60,26 +43,26 @@ MARKDOWN;
 
 $metadata = FrontMatter::fromString($document);
 
-echo $metadata->getString('title');
-$body = substr($document, $metadata->sourceOffset() + $metadata->sourceLength());
+echo $metadata->getString('title'), "\n";
+var_dump($metadata->getBoolean('draft'));
+echo substr($document, $metadata->sourceOffset() + $metadata->sourceLength()), "\n";
 ```
 
-`fromString()` returns empty metadata when the document has no front matter and
-throws when a detected block is malformed. Use `fromFile()` when the package
-should read the file for you.
+```text
+Hello World
+bool(false)
+# Hello World
+```
 
 ## Documentation
 
-| Guide | Contents |
-| --- | --- |
-| [Documentation index](docs/index.md) | Browse the complete guide set |
-| [Installation](docs/installation.md) | Install the package and check requirements |
-| [Getting started](docs/getting-started.md) | Read metadata and locate the body |
-| [Typed metadata](docs/metadata.md) | Accessors, defaults, enums, and dates |
-| [Decoding](docs/decoding.md) | The supported YAML subset and raw blocks |
-| [Rendering](docs/rendering.md) | Generate YAML, JSON, and TOML front matter |
-| [Integration](docs/integration.md) | Decoder and renderer contracts |
-| [Errors](docs/errors.md) | Exception hierarchy and recovery |
+- [Installation](docs/installation.md)
+- [Getting started](docs/getting-started.md)
+- [Read front matter](docs/metadata.md): typed getters, defaults, enums, dates
+- [Write front matter](docs/rendering.md): YAML, JSON, and TOML output
+- [Supported YAML](docs/decoding.md): the YAML the decoder accepts
+- [Use a container](docs/integration.md)
+- [Errors](docs/errors.md)
 
 ## Contributing
 

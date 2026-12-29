@@ -1,85 +1,126 @@
-# Decoding
+# The YAML subset the decoder reads
 
-ALTO Front Matter decodes a strict subset of YAML chosen for document metadata.
-It follows scalar typing from the YAML 1.2 core schema and rejects unsupported
-constructs instead of guessing.
-
-## Raw blocks
-
-Use `parse()` when the fences have already been removed:
+The decoder reads a strict subset of YAML, the part metadata needs, and types
+values by the YAML 1.2 core schema. A construct outside the subset stops the
+decoding with its line and column, so a value never changes meaning in
+silence.
 
 ```php
 use Alto\FrontMatter\FrontMatter;
 
-$data = FrontMatter::parse("title: Hello\ntags: [php, alto]\n");
+$values = FrontMatter::parse(<<<'YAML'
+title: Hello
+weight: 007
+ratio: 1.5e3
+draft: false
+reviewer: ~
+published: 2026-07-08
+tags: [php, alto]
+YAML);
+
+var_dump($values);
+```
+
+```text
+array(7) {
+  ["title"]=>
+  string(5) "Hello"
+  ["weight"]=>
+  int(7)
+  ["ratio"]=>
+  float(1500)
+  ["draft"]=>
+  bool(false)
+  ["reviewer"]=>
+  NULL
+  ["published"]=>
+  string(10) "2026-07-08"
+  ["tags"]=>
+  array(2) {
+    [0]=>
+    string(3) "php"
+    [1]=>
+    string(4) "alto"
+  }
+}
+```
+
+`parse()` takes the content of a block without its fences.
+`FrontMatter::fromString()` finds the block in a document first.
+
+## The block
+
+A block starts on the first line of the document, after an optional UTF-8
+byte order mark, with `---` alone on its line. It ends at the next line
+holding `---` or `...`. Spaces and tabs may follow a fence, and lines may end
+with `\n` or `\r\n`.
+
+A document without that first line, or whose block never closes, has no
+front matter: `fromString()` returns empty metadata.
+
+```php
+use Alto\FrontMatter\FrontMatter;
+
+var_dump(count(FrontMatter::fromString("---\ntitle: Draft\n")));
+```
+
+```text
+int(0)
 ```
 
 ## Supported syntax
 
 - Block mappings and sequences.
-- Flow collections such as `[a, b]` and `{name: Jane}`.
-- Plain, single-quoted, and double-quoted scalars.
-- Unicode escapes, including surrogate pairs.
-- Literal and folded block scalars.
+- Flow collections, such as `[a, b]` and `{name: Jane}`, so a JSON object is
+  valid inside the fences.
+- Plain, single-quoted, and double-quoted scalars, with Unicode escapes.
+- Literal (`|`) and folded (`>`) block scalars.
 - Comments.
-- Null, boolean, integer, float, and string scalar values.
 
-JSON objects and arrays are valid YAML flow collections and work inside `---`
-front matter fences.
+## Scalar types
+
+| Input | Value |
+| --- | --- |
+| `true`, `True`, `TRUE`, and the same for `false` | Boolean |
+| `~`, `null`, `Null`, `NULL`, nothing | `null` |
+| `42`, `+42`, `007` | Integer |
+| `1.5`, `.5`, `1.5e3` | Float |
+| `2026-07-08`, `yes`, `tRUe`, `1_000` | String |
+
+Quote values that must stay strings. For example, the decoder converts
+`007` to the integer `7` and keeps `"007"` as a three-character identifier.
 
 ## Rejected syntax
 
-The decoder rejects tabs in indentation, anchors, aliases, tags, directives,
-merge keys, multiple documents, complex keys, duplicate keys, hexadecimal and
-octal integers, infinities, NaN values, and sexagesimal numbers.
+The decoder raises `SyntaxError` on the first unsupported construct.
 
-TOML blocks fenced with `+++` are detected, but decoding them raises
-`UnsupportedSyntaxError`. TOML remains available as a rendering format.
+- Tabs in indentation
+- Anchors, aliases and merge keys
+- Tags and directives
+- Multiple documents and complex keys
+- Duplicate keys
+- Hexadecimal and octal integers, infinities, NaN and sexagesimal numbers
 
-## Scalar differences
+```php
+use Alto\FrontMatter\Exception\SyntaxError;
+use Alto\FrontMatter\FrontMatter;
 
-Some values differ from Symfony YAML because this decoder follows the YAML 1.2
-core schema without Symfony's additional conventions.
+try {
+    FrontMatter::parse("title: Hello\ntitle: World\n");
+} catch (SyntaxError $exception) {
+    echo $exception->getMessage(), "\n";
+}
+```
 
-| Input | Symfony YAML | ALTO Front Matter |
-| --- | --- | --- |
-| `2026-07-08` | Unix timestamp | String |
-| `tRUe` | Boolean | String |
-| `007` | String | Integer `7` |
-| `+42` | Float | Integer `42` |
-| `1_000` | Integer | String |
-| `0x1A`, `0o17`, `.inf` | Parsed value | `SyntaxError` |
+```text
+duplicate key "title" at line 2, column 1
+```
 
-Quote zero-padded identifiers and any other value that must remain a string.
-See [Errors](errors.md) for syntax diagnostics.
+Replace the construct with plain values: the decoder has no lenient mode.
 
-## Correct invalid metadata
+## TOML blocks
 
-Use the reported line and column to find the first rejected construct. Replace
-unsupported YAML features with explicit values rather than retrying in a
-lenient mode: there is none. Quote identifiers when scalar typing differs from
-the required type. For TOML input, provide a custom decoder or convert the
-metadata to the documented YAML subset before calling the default decoder.
-
-## Guarantees
-
-- A single-pass byte cursor parses without building a token stream or AST.
-- Unsupported YAML is rejected rather than silently reinterpreted.
-- Scalar typing is deterministic and independent of locale or configuration.
-- The first grammar violation reports a line and column.
-- Source offsets refer to the original input bytes.
-- The package has no runtime Composer dependencies.
-
-Rejecting aliases also prevents alias-expansion attacks by construction. The
-decoder never resolves anchors, aliases, or merge keys.
-
-## Limits
-
-- TOML front matter is detected but not decoded.
-- The decoder intentionally implements a subset of YAML.
-- Metadata access is limited to top-level keys and explicit nested arrays.
-- The body remains owned by the caller and is not stored in `Metadata`.
-- Parsing stops at the first error and has no lenient mode.
-
-Use [Integration](integration.md) when an application needs replaceable decoder
-or renderer contracts.
+A block fenced with `+++` is TOML. The decoder finds it and throws
+`UnsupportedSyntaxError`: convert the block to YAML, or decode it with your
+own [decoder](integration.md). The renderer writes TOML; see
+[Write front matter](rendering.md).
