@@ -1,8 +1,11 @@
 # Getting started
 
-Read a complete document, access its metadata, and slice the remaining body
-from the original source. After [installation](installation.md), save this
-script as `metadata.php` beside `vendor/` and run `php metadata.php`.
+This tour reads a blog post: its metadata, typed values, and the body after
+the block.
+
+## Read the metadata
+
+Save this script as `post.php` next to `vendor/`, then run `php post.php`:
 
 ```php
 <?php
@@ -11,61 +14,70 @@ require __DIR__.'/vendor/autoload.php';
 
 use Alto\FrontMatter\FrontMatter;
 
-$document = <<<'MARKDOWN'
+$post = <<<'MARKDOWN'
 ---
 title: Hello World
 draft: false
-weight: 3
 tags: [php, alto]
 author:
   name: Jane
 ---
 # Hello World
+
+First paragraph.
 MARKDOWN;
 
-$metadata = FrontMatter::fromString($document);
+$metadata = FrontMatter::fromString($post);
 
-$title = $metadata->getString('title');
-$draft = $metadata->getBoolean('draft', false);
-$author = $metadata->all('author');
-
-$body = substr(
-    $document,
-    $metadata->sourceOffset() + $metadata->sourceLength(),
-);
-
-printf("Title: %s\nDraft: %s\nAuthor: %s\nBody: %s\n",
-    $title,
-    $draft ? 'yes' : 'no',
-    $author['name'],
-    $body,
-);
+echo implode(', ', $metadata->keys()), "\n";
 ```
-
-The script prints:
 
 ```text
-Title: Hello World
-Draft: no
-Author: Jane
-Body: # Hello World
+title, draft, tags, author
 ```
 
-Source offsets count bytes in the original string, including its front matter
-fences. Slice that same string rather than an already normalized copy.
+`fromString()` takes the content of the document. `fromFile()` takes a path
+and reads the file for you.
 
-`fromString()` takes document contents, not a path. It decodes eagerly and
-returns an empty `Metadata` object when no front matter block is present.
+## Read typed values
 
-Use `fromFile()` when the package should read a file:
+Each getter returns one type, and takes a default for a missing key:
 
 ```php
-$metadata = FrontMatter::fromFile('content/article.md');
+// Continued from the previous snippet.
+
+echo $metadata->getString('title'), "\n";
+var_dump($metadata->getBoolean('draft'));
+echo implode(', ', $metadata->all('tags')), "\n";
+echo $metadata->all('author')['name'], "\n";
+echo $metadata->getInt('weight', 10), "\n";
 ```
 
-The body is deliberately not stored in `Metadata`. Keeping the original input
-under application control avoids a second copy of large documents and lets the
-caller decide whether the body should be sliced, streamed, or ignored.
+```text
+Hello World
+bool(false)
+php, alto
+Jane
+10
+```
 
-Read [Metadata](metadata.md) for every accessor and [Decoding](decoding.md)
-for the accepted syntax.
+[Read front matter](metadata.md) lists every getter.
+
+## Read the body
+
+The metadata keeps the position of the block in the document, so the body
+is what follows it:
+
+```php
+// Continued from the previous snippet.
+
+echo substr($post, $metadata->sourceOffset() + $metadata->sourceLength());
+```
+
+```markdown
+# Hello World
+
+First paragraph.
+```
+
+Positions count bytes of the string you passed: slice that same string.

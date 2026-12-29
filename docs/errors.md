@@ -1,40 +1,59 @@
 # Errors
 
-Every package exception implements
-`Alto\FrontMatter\Exception\FrontMatterExceptionInterface`, allowing one catch
-for decoding, access, and rendering failures.
+Every exception of the package implements
+`FrontMatterExceptionInterface`: catch it once around reading or writing a
+document.
 
 ```php
 use Alto\FrontMatter\Exception\FrontMatterExceptionInterface;
 use Alto\FrontMatter\FrontMatter;
 
+$document = "---\ntitle: [unterminated\n---\n# Draft\n";
+
 try {
-    $metadata = FrontMatter::fromString($document);
-} catch (FrontMatterExceptionInterface $error) {
-    // Report or reject invalid front matter.
+    FrontMatter::fromString($document);
+} catch (FrontMatterExceptionInterface $exception) {
+    echo $exception::class, ': ', $exception->getMessage(), "\n";
 }
 ```
 
-| Exception | Meaning |
-| --- | --- |
-| `SyntaxError` | The YAML subset grammar was violated |
-| `UnexpectedTypeError` | A typed accessor received the wrong value type |
-| `UnsupportedSyntaxError` | A detected block uses unsupported syntax, currently TOML input |
-| `RenderError` | A value cannot be represented in the requested format |
+```text
+Alto\FrontMatter\Exception\SyntaxError: unterminated flow sequence, expected "]" at line 2, column 1
+```
 
-`SyntaxError::line()` and `column()` are one-based source coordinates inside
-the raw front matter block:
+| Exception | Thrown when |
+| --- | --- |
+| `SyntaxError` | The block breaks the YAML subset |
+| `UnsupportedSyntaxError` | The block is TOML |
+| `UnexpectedTypeError` | A getter finds another type than it returns |
+| `RenderError` | A value has no form in the chosen format |
+
+They live in `Alto\FrontMatter\Exception`.
+
+## Line and column
+
+`SyntaxError::line()` and `column()` give the position of the error, from 1,
+inside the block: line 1 is the first line after the opening fence.
 
 ```php
 use Alto\FrontMatter\Exception\SyntaxError;
+use Alto\FrontMatter\FrontMatter;
 
 try {
-    FrontMatter::fromString("---\ntitle: [unterminated\n---\n");
-} catch (SyntaxError $error) {
-    printf('%d:%d %s', $error->line(), $error->column(), $error->getMessage());
+    FrontMatter::fromString("---\ntitle: Hello\ntags: &shared [php]\n---\n");
+} catch (SyntaxError $exception) {
+    echo $exception->line(), ':', $exception->column(), "\n";
 }
 ```
 
-`fromFile()` throws `RuntimeException` when its path cannot be read. That error
-is outside the package exception interface because it is an I/O failure rather
-than a front matter failure.
+```text
+2:7
+```
+
+Add the line of the opening fence to find the line in the document.
+
+## Files
+
+`fromFile()` throws `RuntimeException` when the file is missing or
+unreadable. Catch this PHP exception separately or read the file yourself
+and call `fromString()`.

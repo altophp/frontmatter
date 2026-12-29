@@ -1,35 +1,71 @@
-# Rendering
+# Write front matter as YAML, JSON, or TOML
 
-Render decoded data as YAML, JSON, or TOML, or generate a complete fenced
-document with an optional body.
+Rendering writes metadata back: to create a document, or to update the block
+of an existing one. `generate()` returns a complete document, fences and body
+included:
+
+```php
+use Alto\FrontMatter\FrontMatter;
+
+echo FrontMatter::generate(
+    data: ['title' => 'Hello', 'tags' => ['php', 'alto']],
+    body: "# Hello\n",
+);
+```
+
+```markdown
+---
+"title": "Hello"
+"tags":
+  - "php"
+  - "alto"
+---
+# Hello
+```
+
+`render()` returns the content of the block alone, ready to place between
+fences.
+
+## Formats
+
+The third argument of `generate()`, or the second of `render()`, picks the
+format:
 
 ```php
 use Alto\FrontMatter\FrontMatter;
 use Alto\FrontMatter\RenderFormat;
 
-$data = [
-    'title' => 'Hello',
-    'tags' => ['php', 'alto'],
-];
+$data = ['title' => 'Hello', 'author' => ['name' => 'Jane']];
 
-$yaml = FrontMatter::render($data);
-$json = FrontMatter::render($data, RenderFormat::Json);
-$toml = FrontMatter::render($data, RenderFormat::Toml);
+echo FrontMatter::render($data, RenderFormat::Json);
+echo FrontMatter::render($data, RenderFormat::Toml);
 ```
 
-`render()` returns the block contents without fences. Use `generate()` for a
-complete document:
+```text
+{
+    "title": "Hello",
+    "author": {
+        "name": "Jane"
+    }
+}
+"title" = "Hello"
 
-```php
-$document = FrontMatter::generate(
-    data: $data,
-    body: "# Hello\n",
-);
+["author"]
+"name" = "Jane"
 ```
 
-YAML and JSON documents use `---` fences. TOML documents use `+++` fences.
-The renderer accepts scalar values and nested arrays supported by the selected
-format. Unsupported values raise `RenderError` rather than being discarded.
+| Format | Fences | Values |
+| --- | --- | --- |
+| `RenderFormat::Yaml` (default) | `---` | Scalars, lists, maps, `null` |
+| `RenderFormat::Json` | `---` | Scalars, lists, maps, `null` |
+| `RenderFormat::Toml` | `+++` | Scalars, lists of scalars, maps |
 
-Rendering TOML is supported even though TOML decoding is not. See
-[Decoding](decoding.md) for the decoder boundary.
+YAML output quotes every key and string, so the decoder reads back the same
+values.
+
+## Limits and failures
+
+- A value outside the format throws `RenderError`, and nothing is written:
+  an object, `null` in TOML, or a list of maps in TOML.
+- The decoder reads YAML and JSON blocks; a TOML block you render needs a
+  decoder of your own to be read back.

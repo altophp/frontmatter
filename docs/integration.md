@@ -1,29 +1,47 @@
-# Integration
+# Inject the decoder and renderer
 
-The static `FrontMatter` facade wires the default decoder and renderer for the
-shortest application path. Applications that need explicit dependencies can
-use the contracts directly.
+The static `FrontMatter` class holds one decoder and one renderer. In a
+service container, inject them through their interfaces instead, to replace
+or decorate them:
 
 ```php
 use Alto\FrontMatter\Decoder;
 use Alto\FrontMatter\DecoderInterface;
 use Alto\FrontMatter\Renderer;
 use Alto\FrontMatter\RendererInterface;
+use Alto\FrontMatter\RenderFormat;
 
-$decoder = new Decoder();
-$renderer = new Renderer();
+final class MetadataNormalizer
+{
+    public function __construct(
+        private DecoderInterface $decoder,
+        private RendererInterface $renderer,
+    ) {}
 
-assert($decoder instanceof DecoderInterface);
-assert($renderer instanceof RendererInterface);
+    public function normalize(string $yaml): string
+    {
+        return $this->renderer->render($this->decoder->decode($yaml), RenderFormat::Yaml);
+    }
+}
+
+$normalizer = new MetadataNormalizer(new Decoder(), new Renderer());
+
+echo $normalizer->normalize("title: Hello\ntags: [php]\n");
 ```
 
-`DecoderInterface::decode()` accepts raw YAML without fences and returns the
-decoded array. `RendererInterface` exposes `render()` for block contents and
-`document()` for a fenced block followed by a body.
+```text
+"title": "Hello"
+"tags":
+  - "php"
+```
 
-Type-hint these interfaces in services that need to substitute, decorate, or
-test decoding and rendering independently. The facade keeps one lazily-created
-default instance of each implementation and exposes no mutable configuration.
+- `DecoderInterface::decode(string $yaml): array` decodes a block without its
+  fences.
+- `RendererInterface::render(array $data, RenderFormat $format): string`
+  writes the content of a block.
+- `RendererInterface::document(array $data, string $body, RenderFormat $format): string`
+  writes a complete document.
 
-Use [Getting started](getting-started.md) when an application only needs the
-default behavior.
+`Decoder` and `Renderer` are the implementations `FrontMatter` uses. The
+static class always uses them: to read a document with another decoder,
+call that decoder on the block yourself.
