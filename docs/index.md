@@ -39,4 +39,3 @@ The package also writes metadata back, as YAML, JSON, or TOML.
 - [Supported YAML](decoding.md): the YAML the decoder accepts, and how it types
   values.
 - [Use a container](integration.md): the decoder and renderer interfaces.
-- [Errors](errors.md): the exceptions and what raises them.

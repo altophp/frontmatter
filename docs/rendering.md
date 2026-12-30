@@ -1,4 +1,4 @@
-# Write front matter as YAML, JSON, or TOML
+# Write YAML, JSON, or TOML front matter
 
 Rendering writes metadata back: to create a document, or to update the block
 of an existing one. `generate()` returns a complete document, fences and body
@@ -63,7 +63,7 @@ echo FrontMatter::render($data, RenderFormat::Toml);
 YAML output quotes every key and string, so the decoder reads back the same
 values.
 
-## Limits and failures
+## Values by format
 
 - A value outside the format throws `RenderError`, and nothing is written:
   an object, `null` in TOML, or a list of maps in TOML.
