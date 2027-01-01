@@ -62,7 +62,6 @@ bool(false)
 - [Write front matter](docs/rendering.md): YAML, JSON, and TOML output
 - [Supported YAML](docs/decoding.md): the YAML the decoder accepts
 - [Use a container](docs/integration.md)
-- [Errors](docs/errors.md)
 
 ## Contributing
 

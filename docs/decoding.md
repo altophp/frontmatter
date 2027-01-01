@@ -48,6 +48,28 @@ array(7) {
 `parse()` takes the content of a block without its fences.
 `FrontMatter::fromString()` finds the block in a document first.
 
+For files, `fromFile()` raises PHP's `RuntimeException` when the file is
+missing or unreadable. To handle parsing and writing together, catch
+`Alto\FrontMatter\Exception\FrontMatterExceptionInterface`. Here the
+decoder reports the missing closing bracket in the YAML list.
+
+```php
+use Alto\FrontMatter\Exception\FrontMatterExceptionInterface;
+use Alto\FrontMatter\FrontMatter;
+
+$document = "---\ntitle: [unterminated\n---\n# Draft\n";
+
+try {
+    FrontMatter::fromString($document);
+} catch (FrontMatterExceptionInterface $exception) {
+    echo $exception::class, ': ', $exception->getMessage(), "\n";
+}
+```
+
+```text
+Alto\FrontMatter\Exception\SyntaxError: unterminated flow sequence, expected "]" at line 2, column 1
+```
+
 ## The block
 
 A block starts on the first line of the document, after an optional UTF-8
@@ -90,9 +112,10 @@ int(0)
 Quote values that must stay strings. For example, the decoder converts
 `007` to the integer `7` and keeps `"007"` as a three-character identifier.
 
-## Rejected syntax
+## Check YAML syntax
 
-The decoder raises `SyntaxError` on the first unsupported construct.
+The decoder reports the first unsupported construct as a `SyntaxError`.
+Check the following when importing YAML from another tool.
 
 - Tabs in indentation
 - Anchors, aliases and merge keys
@@ -116,7 +139,9 @@ try {
 duplicate key "title" at line 2, column 1
 ```
 
-Replace the construct with plain values: the decoder has no lenient mode.
+Replace the construct with plain values. `line()` and `column()` start
+at 1 inside the block. Add the opening fence's line number to `line()`
+to find the line in the document.
 
 ## TOML blocks
 
